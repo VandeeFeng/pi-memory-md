@@ -67,27 +67,6 @@ function writeSessionFile(
   writeText(path.join(sessionDir, fileName), `${lines.join("\n")}\n`);
 }
 
-test("recordSessionStart chooses session/new for new startup and session/resume otherwise", () => {
-  const tapeBasePath = createTempDir("pi-memory-md-tape-service-start");
-  const cwd = createTempDir("pi-memory-md-cwd-start");
-  const service = TapeService.create(tapeBasePath, "demo", "session-1", cwd);
-  const emptyManager = createSessionManager([]);
-
-  service.configureSessionTree(emptyManager as never);
-  const startupAnchor = service.recordSessionStart("startup");
-  const newAnchor = service.recordSessionStart("new");
-
-  const populatedService = TapeService.create(tapeBasePath, "demo-2", "session-1", cwd);
-  populatedService.configureSessionTree(
-    createSessionManager([createMessageEntry("e1", "2026-04-23T10:00:00.000Z", "user", "hello")]) as never,
-  );
-  const resumeAnchor = populatedService.recordSessionStart("startup");
-
-  assert.equal(startupAnchor.name, "session/new");
-  assert.equal(newAnchor.name, "session/new");
-  assert.equal(resumeAnchor.name, "session/resume");
-});
-
 test("createAnchor binds current session id and active session entry id", () => {
   const tapeBasePath = createTempDir("pi-memory-md-tape-service-create");
   const cwd = createTempDir("pi-memory-md-cwd-create");

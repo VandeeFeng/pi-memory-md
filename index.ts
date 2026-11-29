@@ -95,12 +95,7 @@ function getReadyContext(context: InitialContextState): CachedContext | undefine
   return context.status === "ready" ? context.value : undefined;
 }
 
-function ensureTapeRuntime(
-  settings: MemoryMdSettings,
-  state: ExtensionState,
-  ctx: ExtensionContext,
-  options: { recordSessionStart: boolean; sessionStartReason?: "startup" | "reload" | "new" | "resume" | "fork" },
-): void {
+function ensureTapeRuntime(settings: MemoryMdSettings, state: ExtensionState, ctx: ExtensionContext): void {
   const tapeGate = resolveTapeGate(ctx.cwd, settings.tape);
   state.tapeGate = tapeGate;
 
@@ -129,10 +124,6 @@ function ensureTapeRuntime(
       }),
       cacheKey: runtimeKey,
     };
-
-    if (options.recordSessionStart) {
-      service.recordSessionStart(options.sessionStartReason);
-    }
 
     return;
   }
@@ -287,7 +278,7 @@ async function prepareBeforeAgentStart(
   state: ExtensionState,
   ctx: ExtensionContext,
 ): Promise<void> {
-  ensureTapeRuntime(settings, state, ctx, { recordSessionStart: false });
+  ensureTapeRuntime(settings, state, ctx);
 
   const needsContextInit =
     state.initialMemoryContext.status === "pending" &&
@@ -520,7 +511,7 @@ function registerLifecycleHandlers(pi: ExtensionAPI, settings: MemoryMdSettings,
       delivered: false,
     };
 
-    ensureTapeRuntime(settings, state, ctx, { recordSessionStart: true, sessionStartReason: event.reason });
+    ensureTapeRuntime(settings, state, ctx);
     scheduleSessionBridgeWarmup(settings, state);
 
     if (!state.tapeToolsRegistered) {
@@ -553,7 +544,7 @@ function registerLifecycleHandlers(pi: ExtensionAPI, settings: MemoryMdSettings,
   pi.on("before_agent_start", async (event, ctx) => {
     const manualContext = state.hasManualContext;
     state.hasManualContext = false;
-    if (manualContext) ensureTapeRuntime(settings, state, ctx, { recordSessionStart: false });
+    if (manualContext) ensureTapeRuntime(settings, state, ctx);
     else await prepareBeforeAgentStart(settings, state, ctx);
     const tapeState = handleTapeBeforeAgentStart(pi, settings, state, ctx, event);
     const delivery = settings.delivery ?? settings.injection ?? "message-append";
@@ -673,7 +664,7 @@ function registerMemoryCommands(pi: ExtensionAPI, settings: MemoryMdSettings, st
           ctx.ui.notify("Usage: /memory-inject <prompt> (or use the latest user request)", "warning");
           return;
         }
-        ensureTapeRuntime(settings, state, ctx, { recordSessionStart: false });
+        ensureTapeRuntime(settings, state, ctx);
         if (settings.tape?.enabled && !state.activeTapeRuntime) {
           throw new Error("Tape runtime is unavailable; memory was not injected.");
         }
@@ -798,7 +789,7 @@ function registerMemoryCommands(pi: ExtensionAPI, settings: MemoryMdSettings, st
     pi.registerCommand("memory-review", {
       description: "Open Memory Review overlay for anchor timeline, relations, and stats",
       handler: async (args, ctx) => {
-        ensureTapeRuntime(settings, state, ctx, { recordSessionStart: false });
+        ensureTapeRuntime(settings, state, ctx);
         const tapeService = state.activeTapeRuntime?.service;
         if (!tapeService) {
           ctx.ui.notify("Tape runtime is unavailable.", "error");
@@ -823,7 +814,7 @@ function registerMemoryCommands(pi: ExtensionAPI, settings: MemoryMdSettings, st
             return;
           }
 
-          ensureTapeRuntime(settings, state, ctx, { recordSessionStart: false });
+          ensureTapeRuntime(settings, state, ctx);
           const tapeService = state.activeTapeRuntime?.service;
           if (!tapeService) {
             ctx.ui.notify("Tape runtime is unavailable.", "error");
@@ -853,7 +844,7 @@ function registerMemoryCommands(pi: ExtensionAPI, settings: MemoryMdSettings, st
           return;
         }
 
-        ensureTapeRuntime(settings, state, ctx, { recordSessionStart: false });
+        ensureTapeRuntime(settings, state, ctx);
         if (!state.activeTapeRuntime?.service) {
           ctx.ui.notify("Tape runtime is unavailable.", "error");
           return;

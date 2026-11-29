@@ -1,7 +1,14 @@
 // Covers tape_handoff mode gating and accepted trigger combinations.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerTapeAnchorDelete, registerTapeHandoff, registerTapeSearch } from "../tape/tape-tools.js";
+import { TapeService } from "../tape/tape-service.js";
+import {
+  registerTapeAnchorDelete,
+  registerTapeHandoff,
+  registerTapeReset,
+  registerTapeSearch,
+} from "../tape/tape-tools.js";
+import { createTempDir } from "./test-helpers.js";
 
 type RegisteredTool = {
   name: string;
@@ -59,6 +66,20 @@ async function runHandoff(
   const result = await tool.execute("tool-call-1", params);
   return { result, createdAnchors };
 }
+
+test("tape_reset leaves no anchors", async () => {
+  const tapePath = createTempDir("pi-memory-md-tape-reset");
+  const service = TapeService.create(tapePath, "demo", "session-1", tapePath);
+  service.createAnchor("task/begin", "handoff");
+
+  const harness = createToolHarness();
+  registerTapeReset(harness.pi as never, () => service);
+  const reset = harness.tools.get("tape_reset");
+  assert.ok(reset);
+  await reset.execute("tool-call-1", {});
+
+  assert.deepEqual(service.getAnchorStore().scan({}), []);
+});
 
 test("tape_handoff blocks direct calls when handoff mode is manual", async () => {
   const { result, createdAnchors } = await runHandoff(

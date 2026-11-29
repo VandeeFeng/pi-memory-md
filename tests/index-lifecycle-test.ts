@@ -6,7 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, mock, test } from "node:test";
 import memoryMdExtension from "../index.js";
+import { AnchorStore } from "../tape/tape-anchor.js";
 import { MemoryFileSelector } from "../tape/tape-context.js";
+import { getTapeBasePath } from "../utils.js";
 import { createSessionManager, createTempDir, createUi, initGitRepo, writeJson } from "./test-helpers.js";
 
 afterEach(() => mock.restoreAll());
@@ -155,7 +157,7 @@ test("TapeThread can be disabled while tape stays enabled", async () => {
   assert.equal(harness.registeredTools.includes("tape_thread"), false);
 });
 
-test("session_start registers tape tools only once and skips start hooks for replaced sessions", async () => {
+test("session switches register tape tools once without running start hooks or writing anchors", async () => {
   const homeDir = createTempDir("pi-memory-md-lifecycle-home-1");
   const projectDir = createTempDir("pi-memory-md-lifecycle-project-1");
   const { localPath } = setupMemoryProject(homeDir, projectDir);
@@ -166,7 +168,7 @@ test("session_start registers tape tools only once and skips start hooks for rep
       localPath,
       repoUrl: "https://github.com/acme/memory.git",
       hooks: { sessionStart: ["pull"] },
-      tape: { enabled: true },
+      tape: { enabled: true, onlyGit: false },
     },
   });
 
@@ -191,6 +193,8 @@ test("session_start registers tape tools only once and skips start hooks for rep
 
   assert.equal(harness.execCalls.length, 0);
   assert.equal(harness.registeredTools.filter((name) => name === "tape_handoff").length, 1);
+  const anchors = new AnchorStore(getTapeBasePath(localPath), path.basename(projectDir));
+  assert.deepEqual(anchors.scan({}), []);
 });
 
 test("session_start runs start hooks for startup sessions and before_agent_start waits for them", async () => {

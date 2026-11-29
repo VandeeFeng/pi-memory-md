@@ -19,7 +19,7 @@ Tape 模式的灵感来源于：
 - **Git 工作流** - 锚点作为提交，会话作为分支
 - **Letta 记忆** - 明确的记忆操作和工具
 
-Tape 模式将锚点存储为 pi 会话条目中的点，以此作为数据源。上下文传递根据配置的策略选择相关的内存文件和最近活动的项目文件，可选择包含简洁的 `recent focus` 提示。生命周期锚点（`session/*`）自动创建，而 handoff 锚点可通过 `/memory-anchor` 手动创建。当设置 `mode: "manual"` 时，直接的 `tape_handoff` 调用被阻止，这意味着 agent 不会自动创建锚点，但关键词匹配的隐藏指令和 `/memory-anchor` 仍然有效。关键词检测可以发送隐藏消息来引导 agent 创建关键词锚点，但 agent 可以在不需要时拒绝。这种锚点与关键词的组合平衡了 agent 的自主性和用户的控制权。
+Tape 模式将锚点存储为 pi 会话条目中的点，以此作为数据源。上下文传递根据配置的策略选择相关的内存文件和最近活动的项目文件，可选择包含简洁的 `recent focus` 提示。handoff 锚点可通过 `/memory-anchor` 手动创建。当设置 `mode: "manual"` 时，直接的 `tape_handoff` 调用被阻止，这意味着 agent 不会自动创建锚点，但关键词匹配的隐藏指令和 `/memory-anchor` 仍然有效。关键词检测可以发送隐藏消息来引导 agent 创建关键词锚点，但 agent 可以在不需要时拒绝。这种锚点与关键词的组合平衡了 agent 的自主性和用户的控制权。
 
 现在的设计把记忆分成三个时间尺度：
 - **即时投递**：在 `session_start` 预热 memory/tape 上下文，然后通过 `message-append` 或 `system-prompt` 投递。
@@ -84,8 +84,8 @@ getEntriesAfterTimestamp(entries: SessionEntry[], timestamp: string): SessionEnt
 interface TapeAnchor {
   id: string;             // 稳定的锚点 ID
   timestamp: string;      // ISO 时间戳
-  name: string;           // 锚点名称（如 "session/new", "session/resume", "task/begin"）
-  type: "session" | "handoff" | "thread";
+  name: string;           // 锚点名称（如 "task/begin"）
+  type: "handoff" | "thread";
   meta?: {
     trigger?: "direct" | "keyword" | "manual";
     keywords?: string[];
@@ -114,8 +114,7 @@ interface TapeAnchor {
 ```typescript
 class TapeService {
   // 锚点操作
-  createAnchor(name: string, type: "session" | "handoff" | "thread", meta?: TapeAnchor["meta"], syncTreeLabel?: boolean): TapeAnchor
-  recordSessionStart(reason?: "startup" | "reload" | "new" | "resume" | "fork"): TapeAnchor
+  createAnchor(name: string, type: "handoff" | "thread", meta?: TapeAnchor["meta"], syncTreeLabel?: boolean): TapeAnchor
   deleteAnchor(id: string): TapeAnchor | null
   findAnchorByName(name: string, anchorScope?: "session" | "project"): TapeAnchor | null
   getLastAnchor(anchorScope?: "session" | "project"): TapeAnchor | null
@@ -280,7 +279,7 @@ tape_search({
   anchorScope?: "session" | "project",
   scan?: string,                            // 搜索 entry/anchor 内容
   anchorName?: string,                      // 锚点名称子串
-  anchorType?: "session" | "handoff" | "thread",
+  anchorType?: "handoff" | "thread",
   anchorSummary?: string,
   anchorPurpose?: string,
   anchorKeywords?: string[]                 // 必须全部存在
@@ -307,7 +306,7 @@ tape_search({ kinds: ["entry"], types: ["message"], scan: "memory" })
 tape_reset(archive?: boolean)  // 归档标志被接受但未实现
 ```
 
-**行为：** 清除锚点存储，然后立即通过 `recordSessionStart()` 创建一个新的会话生命周期锚点。
+**行为：** 清除 Tape 锚点和线程，不创建新锚点。
 
 ---
 
@@ -330,10 +329,6 @@ session_start 事件
 └──────────────────────────────────────┘
        ↓
 ┌──────────────────────────────────────┐
-│ 创建会话生命周期锚点                   │
-└──────────────────────────────────────┘
-       ↓
-┌──────────────────────────────────────┐
 │ 预热投递上下文                         │
 │ - 按需运行 sessionStart hooks          │
 │ - 异步扫描 memory 文件                 │
@@ -342,7 +337,6 @@ session_start 事件
        ↓
 ┌──────────────────────────────────────┐
 │ 锚点模型保持活动                       │
-│ - session/* 生命周期锚点              │
 │ - 通过 tape_handoff 的 handoff 锚点   │
 └──────────────────────────────────────┘
 ```
@@ -520,8 +514,8 @@ Tape 模式改变的是**选择哪些内存文件**，而不是投递机制本�
 
 | 类型 | 行为 |
 |------|------|
-| `session` | 由 tape 创建的生命周期锚点（`session/new`、`session/resume`） |
 | `handoff` | 通过 `tape_handoff` 和 `/memory-anchor` 创建的阶段转换锚点 |
+| `thread` | TapeThread 检查点 |
 
 `settings.tape.anchor.labelPrefix` 自定义镜像锚点标签在 pi `/tree` 中的显示方式（默认：`⚓ `）。
 

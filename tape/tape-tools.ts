@@ -872,7 +872,7 @@ export function registerTapeReset(pi: ExtensionAPI, getTapeService: TapeServiceG
   pi.registerTool({
     name: "tape_reset",
     label: "Tape Reset",
-    description: "Clear tape anchors and create a fresh session anchor",
+    description: "Clear tape anchors and threads",
     parameters: Type.Object({
       archive: Type.Optional(Type.Boolean({ description: "Archive old tape first (not implemented)" })),
     }),
@@ -883,7 +883,6 @@ export function registerTapeReset(pi: ExtensionAPI, getTapeService: TapeServiceG
 
       const { archive = false } = params as { archive?: boolean };
       tapeService.clear();
-      tapeService.recordSessionStart();
 
       const text = archive ? "Tape archived and reset" : "Anchor index cleared";
       return { content: [{ type: "text", text }], details: { archived: archive } };

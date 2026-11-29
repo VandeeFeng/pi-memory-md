@@ -19,7 +19,7 @@ Tape mode is inspired by:
 - **Git workflow** - Anchors as commits, conversation as branches
 - **Letta memory** - Explicit memory operations and tools
 
-Tape mode stores anchors as points within pi session entries, using them as the source of truth. Context delivery then selects relevant memory files and recently active project files based on configured strategy, optionally including concise `recent focus` hints. Lifecycle anchors (`session/*`) are created automatically, while handoff anchors can be created via `/memory-anchor` manually. When `mode: "manual"` is set, direct `tape_handoff` calls are blocked, which means the agent will not create anchors automatically, though keyword-matched hidden instructions and `/memory-anchor` still work. Keyword detection can send a hidden message to guide the agent to create a keyword anchor, but the agent may refuse when unnecessary. This combination of anchors and keywords balances the agent's autonomy with user control.
+Tape mode stores anchors as points within pi session entries, using them as the source of truth. Context delivery then selects relevant memory files and recently active project files based on configured strategy, optionally including concise `recent focus` hints. Handoff anchors can be created manually via `/memory-anchor`. When `mode: "manual"` is set, direct `tape_handoff` calls are blocked, which means the agent will not create anchors automatically, though keyword-matched hidden instructions and `/memory-anchor` still work. Keyword detection can send a hidden message to guide the agent to create a keyword anchor, but the agent may refuse when unnecessary. This combination of anchors and keywords balances the agent's autonomy with user control.
 
 The design now separates three memory horizons:
 - **Immediate delivery**: session-start warmup builds memory/tape context once and delivers it through `message-append` or `system-prompt`.
@@ -84,8 +84,8 @@ Local store of anchor checkpoints:
 interface TapeAnchor {
   id: string;             // Stable anchor id
   timestamp: string;      // ISO timestamp
-  name: string;           // Anchor name (e.g., "session/new", "session/resume", "task/begin")
-  type: "session" | "handoff" | "thread";
+  name: string;           // Anchor name (e.g., "task/begin")
+  type: "handoff" | "thread";
   meta?: {
     trigger?: "direct" | "keyword" | "manual";
     keywords?: string[];
@@ -114,8 +114,7 @@ Main service combining session reading and anchor management:
 ```typescript
 class TapeService {
   // Anchor operations
-  createAnchor(name: string, type: "session" | "handoff" | "thread", meta?: TapeAnchor["meta"], syncTreeLabel?: boolean): TapeAnchor
-  recordSessionStart(reason?: "startup" | "reload" | "new" | "resume" | "fork"): TapeAnchor
+  createAnchor(name: string, type: "handoff" | "thread", meta?: TapeAnchor["meta"], syncTreeLabel?: boolean): TapeAnchor
   deleteAnchor(id: string): TapeAnchor | null
   findAnchorByName(name: string, anchorScope?: "session" | "project"): TapeAnchor | null
   getLastAnchor(anchorScope?: "session" | "project"): TapeAnchor | null
@@ -280,7 +279,7 @@ tape_search({
   anchorScope?: "session" | "project",
   scan?: string,                            // Text search in entry/anchor content
   anchorName?: string,                      // Anchor name substring
-  anchorType?: "session" | "handoff" | "thread",
+  anchorType?: "handoff" | "thread",
   anchorSummary?: string,
   anchorPurpose?: string,
   anchorKeywords?: string[]                 // All keywords must be present
@@ -307,7 +306,7 @@ tape_search({ kinds: ["entry"], types: ["message"], scan: "memory" })
 tape_reset(archive?: boolean)  // Archive flag is accepted but not implemented
 ```
 
-**Behavior:** Clears the anchor store, then immediately creates a fresh session lifecycle anchor via `recordSessionStart()`.
+**Behavior:** Clears tape anchors and threads without creating an anchor.
 
 ---
 
@@ -330,10 +329,6 @@ session_start event
 └──────────────────────────────────────┘
        ↓
 ┌──────────────────────────────────────┐
-│ Create session lifecycle anchor      │
-└──────────────────────────────────────┘
-       ↓
-┌──────────────────────────────────────┐
 │ Warm up delivery context             │
 │ - run sessionStart hooks if needed   │
 │ - scan memory files asynchronously   │
@@ -342,7 +337,6 @@ session_start event
        ↓
 ┌──────────────────────────────────────┐
 │ Anchor model stays active            │
-│ - session/* lifecycle anchors        │
 │ - handoff anchors via tape_handoff   │
 └──────────────────────────────────────┘
 ```
@@ -521,8 +515,8 @@ Your conversation history is recorded in tape with anchors (checkpoints).
 
 | Type | Behavior |
 |------|----------|
-| `session` | Lifecycle anchors created by tape (`session/new`, `session/resume`) |
 | `handoff` | Phase-transition anchors created through `tape_handoff` and `/memory-anchor` |
+| `thread` | TapeThread checkpoints |
 
 `settings.tape.anchor.labelPrefix` customizes how mirrored anchor labels appear in pi `/tree` (default: `⚓ `).
 

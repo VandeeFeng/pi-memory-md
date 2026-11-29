@@ -124,13 +124,6 @@ export class TapeService {
     this.labelWriter = null;
   }
 
-  recordSessionStart(reason: "startup" | "reload" | "new" | "resume" | "fork" = "startup"): TapeAnchor {
-    const hasExistingEntries = (this.sessionManager?.getEntries().length ?? 0) > 0;
-    const anchorName =
-      reason === "new" || (reason === "startup" && !hasExistingEntries) ? "session/new" : "session/resume";
-    return this.createAnchor(anchorName, "session");
-  }
-
   createAnchor(name: string, type: TapeAnchorType, meta?: TapeAnchorMeta, syncTreeLabel = true): TapeAnchor {
     const sessionEntryId = this.sessionManager?.getLeafId() ?? crypto.randomUUID();
     const anchor: TapeAnchor = {

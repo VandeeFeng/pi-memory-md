@@ -423,8 +423,8 @@ Each line in the tape anchor store is a JSON record:
 
 Each anchor has:
 - **`id`**: A stable unique identifier, auto-generated from `sessionEntryId:timestamp:name`
-- **`name`**: A human-readable label (e.g., `session/new`, `task/begin`)
-- **`type`**: Anchor type - `session` for lifecycle anchors, `handoff` for manual/semantic transitions, `thread` for TapeThread checkpoints
+- **`name`**: A human-readable label (e.g., `task/begin`)
+- **`type`**: Anchor type - `handoff` for manual/semantic transitions, `thread` for TapeThread checkpoints
 - **`sessionId`**: The pi session this anchor belongs to
 - **`sessionEntryId`**: The associated session entry ID for tree mirroring
 - **`timestamp`**: ISO timestamp of when the anchor was created
@@ -444,7 +444,7 @@ Instead of asking the LLM to infer the user's intent from vague semantic signals
 
 Keywords make this intent-recording process more practical. When a configured keyword matches, keyword detection sends a hidden message that asks the agent to consider creating a keyword anchor, and the agent can still refuse when the anchor would not be useful. Anchor names are also mirrored into pi `/tree` labels for the session nodes they attach to, with stale labels cleaned up before resync.
 
-Lifecycle anchors (`session/*`) are created automatically, handoff anchors can be created manually via `/memory-anchor`, and thread anchors can be created manually via `/memory-thread`.
+Handoff anchors can be created via `/memory-anchor` and thread anchors via `/memory-thread`.
 
 When `mode: "manual"` is set, autonomous handoff anchors creation is blocked unless it comes from `/memory-anchor` or a matched keyword instruction. TapeThread content mutations (`create`, `root`, `branch`, `update`, `archive`) are also blocked unless authorized through `/memory-thread`; read/navigation actions such as `status`, `search`, `resume`, and `checkout` remain available. In manual mode, the agent will not proactively create handoff or thread mutation anchors on its own.
 
@@ -593,7 +593,7 @@ The panel helps you land on the right anchor or thread node. After jumping there
 | `tape_info` | `{}` | Get tape statistics and information |
 | `tape_search` | `{kinds?, types?, limit?, contextLines?, sinceAnchor?, lastAnchor?, betweenAnchors?, betweenDates?, entryScope?, anchorScope?, scan?, anchorName?, anchorType?, anchorSummary?, anchorPurpose?, anchorKeywords?}` | Search tape entries and anchors, including structured anchor filters and optional nearby anchor context |
 | `tape_read` | `{afterAnchor?, lastAnchor?, betweenAnchors?, betweenDates?, scan?, types?, entryScope?, anchorScope?, limit?, maxContentChars?}` | Read tape entries as formatted messages |
-| `tape_reset` | `{archive?: boolean}` | Reset the tape with a new session lifecycle anchor |
+| `tape_reset` | `{archive?: boolean}` | Clear tape anchors and threads |
 
 > **Note**: Tape tools are registered when a `tape` block exists in config (opt-out: set `"enabled": false`). They provide anchor-based context management inspired by [bub](https://bub.build)'s tape mechanism.
 

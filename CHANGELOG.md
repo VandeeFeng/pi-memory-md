@@ -27,11 +27,9 @@ See you!
 
 ## [Unreleased]
 
-没想到还有 新的 PR，很抱歉！GitHub 网页我使用的时间不多，gh 需要一些权限所以我也没有安装。
+之前放到 GitHub 上我只是把它当作了一种开源分享，没有把它们当作有使用用户的项目来看待，也没有想到这个小玩意会有用，没想到还有新的 PR，很抱歉！GitHub 网页我使用的时间不多，gh 需要一些权限所以我也没有安装。
 
 现在日常的编码活动在 phi 和 pi 里交叉进行，pi 可以调用 phi 来暴露 phi 现在的问题，因此还是会用到这个项目。我已经在 phi 里完整重新设计了这个项目，后续可能会让 AI 转写一份过来。
-
-最新的 commit 是 jev 的实验。感觉准确性稍微增强了一点。
 
 ### New Features
 
@@ -43,6 +41,7 @@ See you!
 
 - Reuse unchanged recall excerpts and BM25 indexes across prompts, while revalidating source files and search scope.
 - Removed the packaged `memory-write` skill and script; import/digest workflows now use native file tools.
+- Removed automatic session lifecycle anchors. `tape_reset` no longer creates a replacement anchor.
 
 ### Fixed
 
